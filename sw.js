@@ -1,7 +1,7 @@
 /* Run times service worker: caches the app so it opens offline.
    Online, it always asks the server for the latest files first.
    Bump CACHE when you change any file. */
-var CACHE = 'run-times-v6';
+var CACHE = 'run-times-v7';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 var FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

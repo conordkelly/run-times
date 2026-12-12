@@ -198,6 +198,12 @@
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .field input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 46px; }
   .field textarea { resize: vertical; min-height: 70px; line-height: 1.35; }
+  .linklist { display: flex; flex-direction: column; gap: 8px; }
+  .linkrow { display: flex; gap: 8px; }
+  .linkrow input { flex: 1; min-width: 0; }
+  .linkrm { flex: 0 0 44px; border: 1px solid var(--line); background: var(--surface-2); border-radius: 10px; font-size: 22px; line-height: 1; color: var(--muted); }
+  .addlink { align-self: flex-start; background: none; border: 0; color: var(--accent); font-weight: 600; font-size: 14px; padding: 6px 0 2px; }
+  .note { white-space: pre-wrap; }
   .hint { font-size: 12px; color: var(--muted); min-height: 0; }
   .err { color: var(--danger); font-size: 13px; min-height: 1em; margin: 0; }
   .okmsg { color: var(--ok); font-size: 13px; min-height: 1em; }
@@ -268,12 +274,13 @@
       <input id="fEvent" placeholder="e.g. Guelph Parkrun" autocomplete="off">
     </div>
     <div class="field">
-      <label for="fLink">Links (Strava, Garmin, results), one per line</label>
-      <textarea id="fLink" rows="3" placeholder="https://" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+      <label id="linksLabel">Links (Strava, Garmin, results)</label>
+      <div class="linklist" id="linkList" role="group" aria-labelledby="linksLabel"></div>
+      <button type="button" class="addlink" id="addLinkBtn">+ Add another link</button>
     </div>
     <div class="field">
-      <label for="fNote">Note</label>
-      <input id="fNote" autocomplete="off">
+      <label for="fNote">Notes</label>
+      <textarea id="fNote" rows="3" placeholder="Anything worth remembering about this run"></textarea>
     </div>
     <p class="err" id="err" role="alert"></p>
     <div class="actions">
@@ -530,6 +537,35 @@
   var fDist = document.getElementById('fDist');
   fDist.innerHTML = DISTANCES.map(function (d) { return '<option value="' + d.id + '">' + esc(d.label) + '</option>'; }).join('') + '<option value="other">Other record</option>';
   var editingId = null;
+  function addLinkInput(value) {
+    var row = document.createElement('div');
+    row.className = 'linkrow';
+    var inp = document.createElement('input');
+    inp.type = 'url'; inp.className = 'linkin'; inp.placeholder = 'https://'; inp.value = value || '';
+    inp.setAttribute('inputmode', 'url'); inp.setAttribute('autocapitalize', 'off');
+    inp.setAttribute('autocomplete', 'off'); inp.setAttribute('aria-label', 'Link');
+    var rm = document.createElement('button');
+    rm.type = 'button'; rm.className = 'linkrm'; rm.textContent = '\u00d7'; rm.setAttribute('aria-label', 'Remove this link');
+    rm.addEventListener('click', function () {
+      row.remove();
+      if (!$('linkList').children.length) addLinkInput('');
+    });
+    row.appendChild(inp); row.appendChild(rm);
+    $('linkList').appendChild(row);
+    return inp;
+  }
+  function setLinks(list) {
+    $('linkList').innerHTML = '';
+    (list && list.length ? list : ['']).forEach(addLinkInput);
+  }
+  function getLinks() {
+    var out = [];
+    Array.prototype.forEach.call(document.querySelectorAll('#linkList .linkin'), function (i) {
+      i.value.split(/[\s,]+/).filter(Boolean).forEach(function (u) { out.push(u); });
+    });
+    return out;
+  }
+  $('addLinkBtn').addEventListener('click', function () { addLinkInput('').focus(); });
   function $(id) { return document.getElementById(id); }
   function syncFields() {
     var other = fDist.value === 'other';
@@ -546,6 +582,7 @@
     $('sheetTitle').textContent = entry ? 'Edit result' : 'New result';
     err.textContent = '';
     $('dateHint').textContent = '';
+    setLinks(entry ? entry.links : []);
     if (entry) {
       fDist.value = entry.dist;
       $('fTitle').value = entry.title || '';
@@ -555,7 +592,6 @@
       if (entry.date && entry.date.length === 7) $('dateHint').textContent = 'Saved as ' + fmtDate(entry.date) + '. Pick a day to make it exact.';
       else if (!entry.date && entry.year) $('dateHint').textContent = 'Saved as ' + entry.year + '. Pick a day to make it exact.';
       $('fEvent').value = entry.event || '';
-      $('fLink').value = (entry.links || []).join('\n');
       $('fNote').value = entry.note || '';
     } else {
       fDist.value = dist || '5k';
@@ -603,7 +639,7 @@
     var title = $('fTitle').value.trim();
     if (isOther && !title) { err.textContent = 'Give this record a title, for example Longest run.'; return; }
     if (!isOther && !secs) { err.textContent = 'Enter the time as m:ss or h:mm:ss, for example 41:53.'; return; }
-    var links = $('fLink').value.split(/[\s,]+/).filter(Boolean);
+    var links = getLinks();
     for (var i = 0; i < links.length; i++) {
       if (!/^https?:\/\//i.test(links[i])) { err.textContent = 'Links need to start with http:// or https://.'; return; }
     }
@@ -689,7 +725,7 @@
       value: isOther && typeof r.value === 'string' ? r.value.slice(0, 40) : undefined,
       event: typeof r.event === 'string' ? r.event.slice(0, 120) : '',
       date: date, year: year,
-      note: typeof r.note === 'string' ? r.note.slice(0, 300) : undefined,
+      note: typeof r.note === 'string' ? r.note.slice(0, 1000) : undefined,
       links: Array.isArray(r.links) ? r.links.filter(function (u) { return typeof u === 'string' && /^https?:\/\//i.test(u); }).slice(0, 8) : []
     };
   }
