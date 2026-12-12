@@ -250,7 +250,8 @@
     <div class="two">
       <div class="field" id="timeField">
         <label for="fTime">Time</label>
-        <input id="fTime" inputmode="numeric" placeholder="41:53 or 1:32:10" autocomplete="off">
+        <input id="fTime" inputmode="numeric" pattern="[0-9:]*" placeholder="41:53" autocomplete="off" enterkeyhint="next">
+        <span class="hint">Type the digits: 4153 becomes 41:53</span>
       </div>
       <div class="field" id="valueField" hidden>
         <label for="fValue">Value</label>
@@ -562,9 +563,38 @@
     }
     syncFields();
     scrim.hidden = false;
+    fitScrim();
     setTimeout(function () { (fDist.value === 'other' ? $('fTitle') : $('fTime')).focus(); }, 30);
   }
-  function closeSheet() { scrim.hidden = true; }
+  function closeSheet() {
+    scrim.hidden = true;
+    scrim.style.top = scrim.style.bottom = scrim.style.height = '';
+  }
+  // On phones the keyboard covers the bottom of the page. Shrink the sheet to what is still visible so Save stays reachable.
+  function fitScrim() {
+    var vv = window.visualViewport;
+    if (!vv || scrim.hidden) return;
+    scrim.style.top = vv.offsetTop + 'px';
+    scrim.style.bottom = 'auto';
+    scrim.style.height = vv.height + 'px';
+  }
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', fitScrim);
+    window.visualViewport.addEventListener('scroll', fitScrim);
+  }
+
+  // Stopwatch-style entry: digits fill in from the right, colons appear on their own.
+  function formatTimeInput(v) {
+    var d = String(v).replace(/\D/g, '').slice(0, 6);
+    if (d.length <= 2) return d;
+    var sec = d.slice(-2), rest = d.slice(0, -2);
+    if (rest.length <= 2) return rest + ':' + sec;
+    return rest.slice(0, -2) + ':' + rest.slice(-2) + ':' + sec;
+  }
+  $('fTime').addEventListener('input', function () {
+    var f = formatTimeInput(this.value);
+    if (f !== this.value) this.value = f;
+  });
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
