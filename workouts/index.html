@@ -299,11 +299,26 @@
     if (p.length !== 3 || !m) return '';
     return m + ' ' + parseInt(p[2], 10) + ' ’' + p[0].slice(2);
   }
-  // "3x5, 1-2x8-12" -> "3 sets × 5 reps, 1-2 sets × 8-12 reps"
+  var UNIT = '(?:reps?|secs?|seconds?|mins?|minutes?|jumps?|PS)';
+  function unitName(u, one) {
+    u = (u || 'reps').toLowerCase();
+    if (/^sec/.test(u)) return 'secs';
+    if (/^min/.test(u)) return one ? 'min' : 'mins';
+    if (/^jump/.test(u)) return one ? 'jump' : 'jumps';
+    if (/^ps$/.test(u)) return 'PS';
+    return one ? 'rep' : 'reps';
+  }
+  function setWord(n) { return String(n) === '1' ? 'set' : 'sets'; }
+  // "3x5, 1-2x8-12" -> "3 sets × 5 reps, 1-2 sets × 8-12 reps"; "4 x 15 secs hold" -> "4 sets × 15 secs hold"
   function prettyScheme(str) {
-    return String(str).replace(/(\d+(?:-\d+)?)\s*(?:sets?\s*)?x\s*(\d+(?:[-\/]\d+)?|AMRAP)(e)?\b(?!\s*(?:reps?|secs?|seconds?|per))/gi, function (m, a, b, e) {
-      return a + ' sets × ' + (/amrap/i.test(b) ? 'AMRAP' : b + ' reps') + (e ? ' each side' : '');
-    });
+    var re = new RegExp('(\\d+(?:-\\d+)?)\\s*(?:sets?\\s*)?[x×]\\s*(\\d+(?:[-\\/]\\d+)?|AMRAP)(e)?\\b(?:\\s*(' + UNIT + ')\\b)?(?!\\s*per)', 'gi');
+    return String(str).replace(re, function (m, a, b, e, u) {
+      return a + ' ' + setWord(a) + ' × ' + (/amrap/i.test(b) ? 'AMRAP' : b + ' ' + unitName(u, b === '1')) + (e ? ' each side' : '');
+    }).replace(/^(\d+) sets of (\d+) (seconds?)$/i, '$1 sets × $2 secs');
+  }
+  // "2 x 10 push ups" (an exercise name) -> "2 sets × 10 push ups"
+  function prettyName(n) {
+    return String(n).replace(/^(\d+)\s*x\s*(\d+)\s+(?=\D)/i, function (m, a, b) { return a + ' ' + setWord(a) + ' × ' + b + ' '; });
   }
   // Splits "3 x 5 @ 65 lbs + 2 x 10 @ 47.5 lbs" into its parts, but only where a new "N x N" starts.
   function splitTop(s) {
@@ -320,34 +335,46 @@
     out.push(cur);
     return out;
   }
-  var SEG = /^(\d+)\s*(?:sets?\s*)?[x×]\s*(\d+(?:\s*[-\/,]\s*\d+)*)\s*(?:reps?)?(\s+per\s+(?:hand|side|leg|arm))?\s*(?:@\s*(.+?))?\s*$/i;
-  function segHtml(core, note) {
-    var m = core.match(SEG), sets, reps, per = '', weight = '';
-    if (m) {
+  // N sets x reps (+ unit, "per hand", "@ weight"). Also "3 sets 12 reps @ 25 lbs" and "3 sets x 12 reps x 22.5 lbs".
+  var SEG = new RegExp('^(\\d+)\\s*(?:sets?|sl?ets?)?\\s*[x×]?\\s*(\\d+(?:\\s*[-\\/,]\\s*\\d+)*)\\s*(' + UNIT + ')?(\\s+hold)?(\\s+per\\s+(?:hand|side|leg|arm))?\\s*(?:(?:@|[x×])\\s*(.+?))?\\s*$', 'i');
+  // N reps x weight  ->  "12 reps @ 45 lbs"
+  var REPW = new RegExp('^(\\d+)\\s*reps?\\s*[x×@]\\s*(.+?)$', 'i');
+  function segHtml(core, note, ex) {
+    var m, sets, reps, per = '', weight = '', unit = '', hold = '', timed = ex && /sec/i.test(ex.scheme || '');
+    if ((m = core.match(REPW))) {
+      return '<b>' + m[1] + '</b> ' + (m[1] === '1' ? 'rep' : 'reps') + ' <span class="at">@ <b>' + esc(m[2]) + '</b></span>' + (note ? ' <span class="n">' + esc(note) + '</span>' : '');
+    }
+    if (timed && (m = core.match(/^(\d+)\s*[x×]\s*(\d+(?:\.\d+)?\s*lbs?)(\s+per\s+(?:hand|side|leg|arm))?$/i))) {
+      return '<b>' + m[1] + '</b> ' + setWord(m[1]) + ' <span class="at">@ <b>' + esc(m[2]) + '</b></span>' + (m[3] ? ' ' + esc(m[3].trim()) : '') + (note ? ' <span class="n">' + esc(note) + '</span>' : '');
+    }
+    if (!/[x×]|\bsets?\b|sl?ets/i.test(core) && /^\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)+\/?$/.test(core)) {
+      var items = core.replace(/\/$/, '').split('/'); sets = items.length; reps = items.join(' / ');
+    } else if ((m = core.match(SEG)) && (/[x×]/i.test(core) || /sets?|sl?ets/i.test(core))) {
       sets = parseInt(m[1], 10);
       reps = m[2].replace(/\s*\/\s*/g, ' / ').replace(/\s*,\s*/g, ', ').replace(/\s*-\s*/g, '-');
-      per = m[3] ? m[3].trim() : ''; weight = m[4] || '';
-    } else if ((m = core.match(/^(\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)+)\/?$/))) {
-      var items = m[1].split('/'); sets = items.length; reps = items.join(' / ');
+      unit = m[3] || ''; hold = m[4] ? ' hold' : ''; per = m[5] ? m[5].trim() : ''; weight = m[6] || '';
     } else return null;
-    var one = /^1$/.test(reps);
-    return '<b>' + sets + '</b> ' + (sets === 1 ? 'set' : 'sets') + ' × <b>' + esc(reps) + '</b> ' + (one ? 'rep' : 'reps') +
+    return '<b>' + sets + '</b> ' + setWord(sets) + ' × <b>' + esc(reps) + '</b> ' + unitName(unit, reps === '1') + hold +
       (per ? ' ' + esc(per) : '') + (weight ? ' <span class="at">@ <b>' + esc(weight) + '</b></span>' : '') +
       (note ? ' <span class="n">' + esc(note) + '</span>' : '');
   }
   // Returns { html, parsed }. Text that doesn't look like sets x reps is shown as written.
-  function prettyLog(text) {
+  function prettyLog(text, ex) {
     var raw = String(text || '').replace(/\s+/g, ' ').trim();
     if (!raw) return { html: '', parsed: false };
-    var t = raw.replace(/@\s*@/g, '@'), any = false;
+    var t = raw.replace(/@\s*@/g, '@'), any = false, lead = '';
+    // "used cables - 3 x 10 @ 100 lbs": keep the words before the dash as a small note
+    var lm = t.match(/^(.*?[A-Za-z)].*?)\s+-\s+(\d.*)$/);
+    if (lm && !/^\d/.test(lm[1])) { lead = lm[1]; t = lm[2]; }
     var segs = splitTop(t).map(function (p, i) {
       var core = p.trim(), note = '', m = core.match(/^(.*?)((?:\s*\([^()]*\))+)$/);
       if (m && m[1].trim()) { core = m[1].trim(); note = m[2].trim(); }
-      var h = segHtml(core, note);
+      var h = segHtml(core, note, ex);
       if (h) any = true;
       return '<span class="seg">' + (i ? '<span class="plus">+ </span>' : '') + (h || esc(p.trim())) + '</span>';
     });
-    return any ? { html: segs.join(''), parsed: true } : { html: esc(raw), parsed: false };
+    if (!any) return { html: esc(raw), parsed: false };
+    return { html: (lead ? '<span class="seg n">' + esc(lead) + '</span>' : '') + segs.join(''), parsed: true };
   }
   function linkInfo(u) {
     var h = '';
@@ -430,13 +457,13 @@
   function exHtml(ex) {
     var logs = sortedLogs(ex), last = logs[0], isOpen = !!openEx[ex.id], id = esc(ex.id);
     var h = '<article class="ex' + (isOpen ? ' open' : '') + '" id="ex-' + id + '"><div class="exrow">' +
-      '<button class="exhead" data-toggle="' + id + '" aria-expanded="' + isOpen + '"><span class="extitle"><span class="exname">' + esc(ex.name) + '</span>' +
+      '<button class="exhead" data-toggle="' + id + '" aria-expanded="' + isOpen + '"><span class="extitle"><span class="exname">' + esc(prettyName(ex.name)) + '</span>' +
       (ex.scheme ? '<span class="scheme">' + esc(prettyScheme(ex.scheme)) + '</span>' : '') + '</span>' + ICON_CHEV + '</button>' +
       '<button class="quick" data-quick="' + id + '" aria-label="Log ' + esc(ex.name) + '">' + ICON_PLUS + '</button></div>';
 
     if (!isOpen) {
       var peek = '';
-      if (last) peek += '<div class="peek last"><div class="phead"><span class="k">Last</span><span class="pd num">' + esc(fmtDate(last.date)) + '</span>' + tagOf(last) + '</div><div class="pt">' + (prettyLog(last.text).html || '(no details)') + '</div></div>';
+      if (last) peek += '<div class="peek last"><div class="phead"><span class="k">Last</span><span class="pd num">' + esc(fmtDate(last.date)) + '</span>' + tagOf(last) + '</div><div class="pt">' + (prettyLog(last.text, ex).html || '(no details)') + '</div></div>';
       if (ex.next) peek += '<div class="peek nx"><span class="pill">Next</span><span class="pt">' + esc(ex.next) + '</span></div>';
       if (!last && ex.cue) peek += '<div class="peek cue">' + esc(ex.cue) + '</div>';
       if (peek) h += '<div class="peeks">' + peek + '</div>';
@@ -444,7 +471,7 @@
       var links = (ex.links || []).map(function (u) { return '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + linkInfo(u) + ICON_OUT + '</a>'; }).join('');
       var limit = showAll[ex.id] ? logs.length : 6;
       var rows = logs.slice(0, limit).map(function (l, i) {
-        return '<button class="log' + (i === 0 ? ' first' : '') + '" data-log="' + id + '|' + esc(l.id) + '"><span class="ld num">' + esc(fmtDate(l.date) || '—') + '</span><span class="lt">' + (prettyLog(l.text).html || '(no details)') + tagOf(l) + '</span></button>';
+        return '<button class="log' + (i === 0 ? ' first' : '') + '" data-log="' + id + '|' + esc(l.id) + '"><span class="ld num">' + esc(fmtDate(l.date) || '—') + '</span><span class="lt">' + (prettyLog(l.text, ex).html || '(no details)') + tagOf(l) + '</span></button>';
       }).join('');
       h += '<div class="exbody">' +
         (ex.cue ? '<p class="cue">' + esc(ex.cue) + '</p>' : '') +
@@ -498,7 +525,7 @@
     save(); closeScrim('scrimLog'); render();
   });
   function showPreview() {
-    var r = prettyLog($('lText').value);
+    var cx = logCtx && findEx(logCtx.exId), r = prettyLog($('lText').value, cx && cx.ex);
     $('lPreview').hidden = !r.parsed;
     $('lPreview').innerHTML = r.parsed ? r.html : '';
   }
@@ -509,7 +536,7 @@
     var last = sortedLogs(ex)[0];
     logCtx = { exId: exId, logId: entry ? entry.id : null };
     $('logTitle').textContent = entry ? 'Edit entry' : 'Log workout';
-    $('logEx').textContent = ex.name + (ex.scheme ? ' · ' + prettyScheme(ex.scheme) : '');
+    $('logEx').textContent = prettyName(ex.name) + (ex.scheme ? ' · ' + prettyScheme(ex.scheme) : '');
     $('lDate').value = entry ? (entry.date || '') : todayISO();
     $('lText').value = entry ? entry.text : (last ? last.text : '');
     $('lHint').textContent = (!entry && last ? 'Filled in from your last entry. Change the numbers. ' : '') + 'Write 3 x 5 @ 65 lbs for 3 sets of 5 reps at 65 lbs. Use + to add more sets.';
