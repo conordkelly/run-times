@@ -434,11 +434,11 @@
     if (p.length !== 3) return '';
     return m + ' ' + parseInt(p[2], 10) + ', ' + p[0];
   }
-  // Compact form for beside the time: "Oct 31, ’26", "Aug ’25", or just the year.
+  // Compact form for beside the time: "Oct 31/2026", "Aug 2025", or just the year.
   function fmtShort(iso) {
-    var p = String(iso).split('-'), m = MONTHS[parseInt(p[1], 10) - 1], yy = "\u2019" + p[0].slice(2);
+    var p = String(iso).split('-'), m = MONTHS[parseInt(p[1], 10) - 1];
     if (!m) return '';
-    return p.length === 3 ? m + ' ' + parseInt(p[2], 10) + ', ' + yy : m + ' ' + yy;
+    return p.length === 3 ? m + ' ' + parseInt(p[2], 10) + '/' + p[0] : m + ' ' + p[0];
   }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseTime(v) {
@@ -496,7 +496,7 @@
       } else {
         body = list.map(function (r, i) {
           var off = i === 0 ? '' : '<span class="off num">+' + fmt(r.secs - best.secs) + ' off PB</span>';
-          var when = r.date ? fmtShort(r.date) : (r.year ? '\u2019' + String(r.year).slice(2) : '');
+          var when = r.date ? fmtShort(r.date) : (r.year ? String(r.year) : '');
           var meta = esc(r.event || 'Untitled run');
           var links = (r.links || []).map(function (u) { return '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + linkInfo(u) + ICON_OUT + '</a>'; }).join('');
           return '<div class="row" data-id="' + esc(r.id) + '">' +

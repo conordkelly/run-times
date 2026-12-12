@@ -137,7 +137,7 @@
   .exactions .primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
 
   .hist { display: flex; flex-direction: column; margin: 0 -16px; }
-  .log { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 11px 16px; font-size: 13.5px; }
+  .log { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 11px 16px; font-size: 13.5px; }
   .log:active { background: var(--surface-2); }
   .log .ld { color: var(--muted); font-size: 12.5px; white-space: nowrap; }
   .log .lt { overflow-wrap: anywhere; }
@@ -293,11 +293,11 @@
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  // "Dec 7 ’26"
+  // "Dec 7/2026"
   function fmtDate(iso) {
     var p = String(iso || '').split('-'), m = MONTHS[parseInt(p[1], 10) - 1];
     if (p.length !== 3 || !m) return '';
-    return m + ' ' + parseInt(p[2], 10) + ' ’' + p[0].slice(2);
+    return m + ' ' + parseInt(p[2], 10) + '/' + p[0];
   }
   var UNIT = '(?:reps?|secs?|seconds?|mins?|minutes?|jumps?|PS)';
   function unitName(u, one) {
