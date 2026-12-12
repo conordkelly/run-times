@@ -140,6 +140,8 @@
 
   .row { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 16px; }
   .row + .row { border-top: 1px solid var(--line); }
+  .row[data-id] { cursor: pointer; }
+  .row[data-id]:active { background: var(--surface-2); }
   .rank {
     align-self: start; justify-self: start; min-width: 44px; text-align: center;
     font-size: 11px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;
@@ -213,6 +215,8 @@
     display: inline-flex; align-items: center; justify-content: center; text-align: center; cursor: pointer;
   }
   .actions .go { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .dangerbtn { height: 44px; border-radius: 12px; border: 1px solid var(--danger); background: none; color: var(--danger); font-weight: 600; }
+  .dangerbtn.armed { background: var(--danger); color: var(--surface); }
   .install { border-top: 1px solid var(--line); padding-top: 14px; }
   .install b { color: var(--ink); }
   @media (prefers-reduced-motion: reduce) { .chev { transition: none; } }
@@ -282,6 +286,7 @@
       <textarea id="fNote" rows="3" placeholder="Anything worth remembering about this run"></textarea>
     </div>
     <p class="err" id="err" role="alert"></p>
+    <button type="button" class="dangerbtn" id="deleteBtn" hidden>Delete this result</button>
     <div class="actions">
       <button type="button" id="cancel">Cancel</button>
       <button type="submit" class="go">Save</button>
@@ -494,7 +499,7 @@
           var when = r.date ? fmtShort(r.date) : (r.year ? '\u2019' + String(r.year).slice(2) : '');
           var meta = esc(r.event || 'Untitled run');
           var links = (r.links || []).map(function (u) { return '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + linkInfo(u) + ICON_OUT + '</a>'; }).join('');
-          return '<div class="row">' +
+          return '<div class="row" data-id="' + esc(r.id) + '">' +
             '<span class="rank' + (i === 0 ? ' pb' : '') + '">' + (i === 0 ? 'PB' : ordinal(i + 1)) + '</span>' +
             '<div><div class="timeline"><span class="time num">' + fmt(r.secs) + '</span>' + (when ? '<span class="when">' + esc(when) + '</span>' : '') + '</div><div class="meta">' + meta + '</div></div>' +
             '<div class="side"><span class="pace num">' + pace(r.secs, d.km) + ' /km</span>' + off + '</div>' +
@@ -519,7 +524,7 @@
       var when = r.date ? fmtDate(r.date) : (r.year ? String(r.year) : '');
       var sub = (r.event ? esc(r.event) : '') + (when ? (r.event ? ' <span>· ' : '<span>') + esc(when) + '</span>' : '');
       var links = (r.links || []).map(function (u) { return '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + linkInfo(u) + ICON_OUT + '</a>'; }).join('');
-      return '<div class="row plain"><div>' +
+      return '<div class="row plain" data-id="' + esc(r.id) + '"><div>' +
         (r.value ? '<div class="olabel">' + esc(r.title || '') + '</div><div class="time num">' + esc(r.value) + '</div>'
                  : '<div class="time sm">' + esc(r.title || 'Untitled') + '</div>') +
         (sub ? '<div class="meta">' + sub + '</div>' : '') + '</div>' +
@@ -535,7 +540,25 @@
   var scrim = document.getElementById('scrim'), form = document.getElementById('form'), err = document.getElementById('err');
   var fDist = document.getElementById('fDist');
   fDist.innerHTML = DISTANCES.map(function (d) { return '<option value="' + d.id + '">' + esc(d.label) + '</option>'; }).join('') + '<option value="other">Other record</option>';
-  var editingId = null;
+  var editingId = null, delArmed = false, delTimer = null;
+  function resetDelete() {
+    delArmed = false; clearTimeout(delTimer);
+    $('deleteBtn').textContent = 'Delete this result';
+    $('deleteBtn').classList.remove('armed');
+  }
+  $('deleteBtn').addEventListener('click', function () {
+    if (!editingId) return;
+    if (!delArmed) {
+      delArmed = true;
+      this.textContent = 'Tap again to delete';
+      this.classList.add('armed');
+      delTimer = setTimeout(resetDelete, 4000);
+      return;
+    }
+    var gone = editingId;
+    results = results.filter(function (r) { return r.id !== gone; });
+    save(); closeSheet(); render();
+  });
   function addLinkInput(value) {
     var row = document.createElement('div');
     row.className = 'linkrow';
@@ -578,6 +601,8 @@
   function openSheet(dist, entry) {
     form.reset();
     editingId = entry ? entry.id : null;
+    resetDelete();
+    $('deleteBtn').hidden = !entry;
     $('sheetTitle').textContent = entry ? 'Edit result' : 'New result';
     err.textContent = '';
     $('dateHint').textContent = '';
@@ -757,7 +782,14 @@
 
   document.addEventListener('click', function (e) {
     var t = e.target.closest('[data-toggle],[data-jump],[data-add],[data-rm],[data-edit]');
-    if (!t) return;
+    if (!t) {
+      var row = e.target.closest('.row[data-id]');
+      if (row && !e.target.closest('a, button, input, textarea, select')) {
+        var hit = results.filter(function (r) { return r.id === row.dataset.id; })[0];
+        if (hit) openSheet(null, hit);
+      }
+      return;
+    }
     if (t.dataset.toggle) { open[t.dataset.toggle] = !open[t.dataset.toggle]; render(); }
     else if (t.dataset.jump) {
       var id = t.dataset.jump;
