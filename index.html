@@ -158,6 +158,10 @@
     background: var(--accent-soft); color: var(--accent); font-size: 12.5px; font-weight: 600; text-decoration: none;
   }
   .chip svg { width: 12px; height: 12px; }
+  .row.plain { grid-template-columns: minmax(0, 1fr); }
+  .row.plain .links, .row.plain .note, .row.plain .rm { grid-column: 1 / -1; }
+  .olabel { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+  .time.sm { font-size: 26px; }
   .note { grid-column: 2 / -1; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
   .rm { grid-column: 2 / -1; justify-self: start; margin-top: 8px; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; }
   .empty { padding: 18px 16px 20px; color: var(--muted); font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -284,7 +288,9 @@
   ];
   var SHORT = { marathon: 'Marathon', half: 'Half', '10k': '10k', '8k': '8k', '5k': '5k', '3k': '3k' };
 
-  // First launch only. Dates are unknown for these, so they show a year or nothing until edited.
+  // Starting results. Each is added once, so deleting one later keeps it deleted.
+  // date is 'YYYY-MM-DD' or 'YYYY-MM'; year is used when only the year is known.
+  function T(t) { return parseTime(t); }
   var SEED = [
     { id: 's1', dist: '10k', secs: 41 * 60 + 53, event: '2026 Sporting Life 10k', year: 2026,
       links: ['https://sportstats.one/event/sporting-life-10k-toronto/leaderboard/145797',
@@ -297,23 +303,85 @@
       links: ['https://strava.app.link/1tD8YwTVy5b', 'https://connect.garmin.com/modern/activity/23727732385'] },
     { id: 's4', dist: '5k', secs: 19 * 60 + 36, event: 'Guelph Parkrun',
       note: 'Eramosa River Trail parkrun #260. Age-graded 65.90%.',
-      links: ['https://strava.app.link/8MJTx4BIK6b'] }
+      links: ['https://strava.app.link/8MJTx4BIK6b'] },
+
+    { id: 's5', dist: 'half', secs: T('1:29:22'), event: '2026 TCS Toronto Waterfront Half Marathon', year: 2026,
+      links: ['https://strava.app.link/Euenu4fSm7b', 'https://connect.garmin.com/modern/activity/24768849425'] },
+    { id: 's6', dist: 'half', secs: T('2:09:06'), event: '2022 TCS Toronto Waterfront Half Marathon', year: 2022,
+      links: ['https://strava.app.link/PssJEpLwzXb',
+              'https://sportstats.one/event/toronto-waterfront-marathon/leaderboard/114381?focus=10713&type=pid'] },
+
+    { id: 's7', dist: '5k', secs: T('19:49'), event: 'Crystal Beach 5k', year: 2026,
+      links: ['https://strava.app.link/9EejtQg576b'] },
+    { id: 's8', dist: '5k', secs: T('19:51'), event: 'Victoria Parkrun', date: '2025-08', note: 'First sub 20',
+      links: ['https://strava.app.link/LSFfaVoLvVb', 'https://connect.garmin.com/modern/activity/19926729201'] },
+    { id: 's9', dist: '5k', secs: T('20:00'), event: 'Guelph Parkrun', date: '2026-10-31',
+      links: ['https://strava.app.link/76OO0KN1I7b'] },
+    { id: 's10', dist: '5k', secs: T('20:13'), event: 'Guelph Parkrun', date: '2026-12-12', links: [] },
+    { id: 's11', dist: '5k', secs: T('20:18'), event: 'Waterloo 5k Fall Classic', date: '2025-10',
+      links: ['https://strava.app.link/Q3weNpc8dXb'] },
+    { id: 's12', dist: '5k', secs: T('20:19'), event: 'Mississauga 5k', date: '2025-04',
+      links: ['https://strava.app.link/2biWbTPTUSb', 'https://connect.garmin.com/modern/activity/18951936377'] },
+    { id: 's13', dist: '5k', secs: T('20:43'), event: 'Guelph Parkrun', date: '2026-06',
+      links: ['https://strava.app.link/QanU4wNlO3b'] },
+    { id: 's14', dist: '5k', secs: T('20:53'), event: 'Victoria Parkrun', date: '2024-11',
+      links: ['https://strava.app.link/wcA5VBYTUSb'] },
+    { id: 's15', dist: '5k', secs: T('20:56'), event: 'Guelph Parkrun', date: '2025-09',
+      links: ['https://strava.app.link/70yexDWv0Wb'] },
+    { id: 's16', dist: '5k', secs: T('20:58'), event: 'Guelph Parkrun', date: '2023-08',
+      links: ['https://strava.app.link/as66bR3TUSb'] },
+    { id: 's17', dist: '5k', secs: T('20:59'), event: 'Guelph Parkrun', date: '2025-05',
+      links: ['https://strava.app.link/OY0q4CIiPTb'] },
+
+    { id: 's18', dist: '3k', secs: T('11:13'), event: 'Time trial', date: '2025-10',
+      links: ['https://strava.app.link/kEF6eSN4EXb', 'https://connect.garmin.com/modern/activity/20759927023'] },
+    { id: 's19', dist: '3k', secs: T('11:38'), event: 'Time trial', date: '2025-08',
+      links: ['https://strava.app.link/2rfRQqG69Vb'] },
+    { id: 's20', dist: '3k', secs: T('11:40'), event: 'Time trial', date: '2025-07',
+      links: ['https://strava.app.link/aoJrsGkXQUb'] },
+    { id: 's21', dist: '3k', secs: T('11:53'), event: 'Time trial', date: '2025-05',
+      links: ['https://strava.app.link/6UDPpiFLlTb'] },
+    { id: 's22', dist: '3k', secs: T('12:04'), event: 'Time trial', date: '2023-06',
+      links: ['https://strava.app.link/dXE7wwkUUSb'] },
+    { id: 's23', dist: '3k', secs: T('12:07'), event: 'Time trial', date: '2023-08',
+      links: ['https://strava.app.link/nch8SlgUUSb'] },
+
+    { id: 's24', dist: 'other', title: 'Longest run', value: '21.1 km', event: '2022 TCS Toronto Waterfront Half Marathon', links: [] },
+    { id: 's25', dist: 'other', title: 'Highest mileage week', value: '60.94 km', event: 'Build toward Road2Hope', date: '2025-10', links: [] },
+    { id: 's26', dist: 'other', title: '8k · Cambridge Mill', year: 2025, note: 'Time not logged yet.',
+      links: ['https://strava.app.link/1I57rs993Tb'] },
+    { id: 's27', dist: 'other', title: 'Time trial', date: '2024-09', note: 'Time not logged yet.',
+      links: ['https://strava.app.link/e2N6LCeUUSb'] }
   ];
 
   var KEY = 'runtimes.v1';
+  var SEEDED_KEY = 'runtimes.seeded';
   var results = load();
-  var open = { '10k': true, '5k': true };
+  var open = { half: true, '10k': true, '5k': true };
   var editing = false;
 
+  // Reads saved results, then adds any starting result this phone has not been given yet.
   function load() {
+    var list = [], seeded = null;
     try {
       var raw = localStorage.getItem(KEY);
-      if (raw) { var d = JSON.parse(raw); if (Array.isArray(d)) return d; }
+      if (raw) { var d = JSON.parse(raw); if (Array.isArray(d)) list = d; }
+      var sraw = localStorage.getItem(SEEDED_KEY);
+      if (sraw) { var sd = JSON.parse(sraw); if (Array.isArray(sd)) seeded = sd; }
     } catch (e) {}
-    return SEED.slice();
+    if (!seeded) seeded = list.length ? ['s1', 's2', 's3', 's4'] : [];
+    var have = {};
+    list.forEach(function (r) { have[r.id] = true; });
+    SEED.forEach(function (r) {
+      if (seeded.indexOf(r.id) !== -1) return;
+      seeded.push(r.id);
+      if (!have[r.id]) list.push(r);
+    });
+    try { localStorage.setItem(SEEDED_KEY, JSON.stringify(seeded)); } catch (e) {}
+    return list;
   }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(results)); } catch (e) {} }
-  if (!localStorage.getItem(KEY)) { try { save(); } catch (e) {} }
+  save();
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
 
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -327,8 +395,11 @@
   var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   function fmtDate(iso) {
     var p = String(iso).split('-');
+    var m = MONTHS[parseInt(p[1], 10) - 1];
+    if (!m) return '';
+    if (p.length === 2) return m + ' ' + p[0];
     if (p.length !== 3) return '';
-    return MONTHS[parseInt(p[1], 10) - 1] + ' ' + parseInt(p[2], 10) + ', ' + p[0];
+    return m + ' ' + parseInt(p[2], 10) + ', ' + p[0];
   }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseTime(v) {
@@ -356,7 +427,8 @@
 
   function render() {
     var withTimes = DISTANCES.filter(function (d) { return byDist(d.id).length; }).length;
-    document.getElementById('summary').textContent = results.length + (results.length === 1 ? ' result' : ' results') + ' across ' + withTimes + (withTimes === 1 ? ' distance' : ' distances');
+    var timed = results.filter(function (r) { return r.dist !== 'other'; }).length;
+    document.getElementById('summary').textContent = timed + (timed === 1 ? ' result' : ' results') + ' across ' + withTimes + (withTimes === 1 ? ' distance' : ' distances');
 
     document.getElementById('strip').innerHTML = DISTANCES.map(function (d) {
       var best = byDist(d.id)[0];
@@ -391,7 +463,30 @@
         }).join('');
       }
       return '<section class="block' + (isOpen ? ' open' : '') + '" id="blk-' + d.id + '">' + head + '<div class="rows">' + body + '</div></section>';
+    }).join('') + otherBlock();
+  }
+
+  // Records and results without a time: longest run, biggest week, races still to be timed.
+  function otherBlock() {
+    var list = results.filter(function (r) { return r.dist === 'other'; });
+    if (!list.length) return '';
+    var isOpen = !!open.other;
+    var head = '<button class="bhead" data-toggle="other" aria-expanded="' + isOpen + '">' +
+      '<span class="name">Other<span class="sub">Records and extras · ' + list.length + (list.length === 1 ? ' entry' : ' entries') + '</span></span><span></span>' + ICON_CHEV + '</button>';
+    var body = list.map(function (r) {
+      var when = r.date ? fmtDate(r.date) : (r.year ? String(r.year) : '');
+      var sub = (r.event ? esc(r.event) : '') + (when ? (r.event ? ' <span>· ' : '<span>') + esc(when) + '</span>' : '');
+      var links = (r.links || []).map(function (u) { return '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + linkInfo(u) + ICON_OUT + '</a>'; }).join('');
+      return '<div class="row plain"><div>' +
+        (r.value ? '<div class="olabel">' + esc(r.title || '') + '</div><div class="time num">' + esc(r.value) + '</div>'
+                 : '<div class="time sm">' + esc(r.title || 'Untitled') + '</div>') +
+        (sub ? '<div class="meta">' + sub + '</div>' : '') + '</div>' +
+        (links ? '<div class="links">' + links + '</div>' : '') +
+        (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '') +
+        (editing ? '<button class="rm" data-rm="' + esc(r.id) + '">Remove</button>' : '') +
+        '</div>';
     }).join('');
+    return '<section class="block' + (isOpen ? ' open' : '') + '" id="blk-other">' + head + '<div class="rows">' + body + '</div></section>';
   }
 
   // add-result sheet
@@ -476,14 +571,18 @@
 
   function cleanResult(r) {
     if (!r || typeof r !== 'object') return null;
-    var known = DISTANCES.some(function (d) { return d.id === r.dist; });
-    var secs = Number(r.secs);
-    if (!known || !isFinite(secs) || secs <= 0) return null;
-    var date = typeof r.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.date) ? r.date : null;
+    var isOther = r.dist === 'other';
+    if (isOther && !(typeof r.title === 'string' && r.title.trim())) return null;
+    var known = isOther || DISTANCES.some(function (d) { return d.id === r.dist; });
+    var secs = isOther ? 0 : Number(r.secs);
+    if (!known || (!isOther && (!isFinite(secs) || secs <= 0))) return null;
+    var date = typeof r.date === 'string' && /^\d{4}-\d{2}(-\d{2})?$/.test(r.date) ? r.date : null;
     var year = date ? parseInt(date.slice(0, 4), 10) : (Number(r.year) > 1900 && Number(r.year) < 2200 ? Number(r.year) : null);
     return {
       id: typeof r.id === 'string' && r.id ? r.id.slice(0, 40) : 'i' + Date.now() + Math.random().toString(36).slice(2, 6),
       dist: r.dist, secs: Math.round(secs),
+      title: isOther ? r.title.trim().slice(0, 80) : undefined,
+      value: isOther && typeof r.value === 'string' ? r.value.slice(0, 40) : undefined,
       event: typeof r.event === 'string' ? r.event.slice(0, 120) : '',
       date: date, year: year,
       note: typeof r.note === 'string' ? r.note.slice(0, 300) : undefined,
@@ -524,7 +623,7 @@
     editing = !editing;
     this.setAttribute('aria-pressed', editing);
     this.textContent = editing ? 'Done' : 'Edit';
-    if (editing) DISTANCES.forEach(function (d) { if (byDist(d.id).length) open[d.id] = true; });
+    if (editing) { DISTANCES.forEach(function (d) { if (byDist(d.id).length) open[d.id] = true; }); open.other = true; }
     render();
   });
 

@@ -1,6 +1,6 @@
 /* Run times service worker: caches the app so it opens offline.
    Bump CACHE when you change any file so phones pick up the new version. */
-var CACHE = 'run-times-v1';
+var CACHE = 'run-times-v2';
 var SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 var FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
