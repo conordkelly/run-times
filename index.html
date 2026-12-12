@@ -159,13 +159,17 @@
   }
   .chip svg { width: 12px; height: 12px; }
   .row.plain { grid-template-columns: minmax(0, 1fr); }
-  .row.plain .links, .row.plain .note, .row.plain .rm { grid-column: 1 / -1; }
+  .row.plain .links, .row.plain .note, .row.plain .rowtools { grid-column: 1 / -1; }
   .olabel { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
   .time.sm { font-size: 26px; }
   .timeline { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
   .when { font-size: 13px; font-weight: 500; color: var(--muted); }
   .note { grid-column: 2 / -1; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
-  .rm { grid-column: 2 / -1; justify-self: start; margin-top: 8px; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; }
+  .rowtools { grid-column: 2 / -1; display: flex; gap: 8px; margin-top: 8px; }
+  .rowtools button { background: none; border-radius: 8px; padding: 6px 14px; font-size: 13px; font-weight: 500; }
+  .rowtools .ed { border: 1px solid var(--accent); color: var(--accent); }
+  .rowtools .rm { border: 1px solid var(--danger); color: var(--danger); }
+  .rowtools .rm.armed { background: var(--danger); color: var(--surface); }
   .empty { padding: 18px 16px 20px; color: var(--muted); font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
   .empty button { background: var(--accent-soft); color: var(--accent); border: 0; border-radius: 999px; padding: 7px 14px; font-weight: 600; font-size: 13px; white-space: nowrap; }
 
@@ -187,12 +191,14 @@
   .sheet p { margin: 0; color: var(--muted); font-size: 13.5px; }
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .field label { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
-  .field input, .field select {
+  .field input, .field select, .field textarea {
     font: inherit; font-size: 16px; color: var(--ink); background: var(--surface-2);
     border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; width: 100%; min-width: 0;
   }
   .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .field input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 46px; }
+  .field textarea { resize: vertical; min-height: 70px; line-height: 1.35; }
+  .hint { font-size: 12px; color: var(--muted); min-height: 0; }
   .err { color: var(--danger); font-size: 13px; min-height: 1em; margin: 0; }
   .okmsg { color: var(--ok); font-size: 13px; min-height: 1em; }
   .actions { display: flex; gap: 10px; }
@@ -232,19 +238,28 @@
 
 <div class="scrim" id="scrim" hidden>
   <form class="sheet" id="form" novalidate>
-    <h2>New result</h2>
+    <h2 id="sheetTitle">New result</h2>
     <div class="field">
       <label for="fDist">Distance</label>
       <select id="fDist"></select>
     </div>
+    <div class="field" id="titleField" hidden>
+      <label for="fTitle">Title</label>
+      <input id="fTitle" placeholder="e.g. Longest run" autocomplete="off">
+    </div>
     <div class="two">
-      <div class="field">
+      <div class="field" id="timeField">
         <label for="fTime">Time</label>
         <input id="fTime" inputmode="numeric" placeholder="41:53 or 1:32:10" autocomplete="off">
+      </div>
+      <div class="field" id="valueField" hidden>
+        <label for="fValue">Value</label>
+        <input id="fValue" placeholder="e.g. 21.1 km" autocomplete="off">
       </div>
       <div class="field">
         <label for="fDate">Date</label>
         <input id="fDate" type="date" min="1980-01-01">
+        <span class="hint" id="dateHint"></span>
       </div>
     </div>
     <div class="field">
@@ -252,8 +267,12 @@
       <input id="fEvent" placeholder="e.g. Guelph Parkrun" autocomplete="off">
     </div>
     <div class="field">
-      <label for="fLink">Link (Strava, Garmin or results)</label>
-      <input id="fLink" type="url" inputmode="url" placeholder="https://" autocomplete="off">
+      <label for="fLink">Links (Strava, Garmin, results), one per line</label>
+      <textarea id="fLink" rows="3" placeholder="https://" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+    </div>
+    <div class="field">
+      <label for="fNote">Note</label>
+      <input id="fNote" autocomplete="off">
     </div>
     <p class="err" id="err" role="alert"></p>
     <div class="actions">
@@ -433,6 +452,14 @@
   var ICON_OUT = '<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 2.5h-2v7h7v-2M7 2.5h2.5V5M9.5 2.5 5.5 6.5"/></svg>';
   var ICON_CHEV = '<svg class="chev" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7.5 4.5 13 10l-5.5 5.5"/></svg>';
 
+  var armedId = null, armTimer = null;
+  function tools(id) {
+    if (!editing) return '';
+    var armed = armedId === id;
+    return '<div class="rowtools"><button class="ed" data-edit="' + esc(id) + '">Edit</button>' +
+      '<button class="rm' + (armed ? ' armed' : '') + '" data-rm="' + esc(id) + '">' + (armed ? 'Tap again to remove' : 'Remove') + '</button></div>';
+  }
+
   function render() {
     var withTimes = DISTANCES.filter(function (d) { return byDist(d.id).length; }).length;
     var timed = results.filter(function (r) { return r.dist !== 'other'; }).length;
@@ -466,7 +493,7 @@
             '<div class="side"><span class="pace num">' + pace(r.secs, d.km) + ' /km</span>' + off + '</div>' +
             (links ? '<div class="links">' + links + '</div>' : '') +
             (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '') +
-            (editing ? '<button class="rm" data-rm="' + esc(r.id) + '">Remove</button>' : '') +
+            tools(r.id) +
             '</div>';
         }).join('');
       }
@@ -491,7 +518,7 @@
         (sub ? '<div class="meta">' + sub + '</div>' : '') + '</div>' +
         (links ? '<div class="links">' + links + '</div>' : '') +
         (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '') +
-        (editing ? '<button class="rm" data-rm="' + esc(r.id) + '">Remove</button>' : '') +
+        tools(r.id) +
         '</div>';
     }).join('');
     return '<section class="block' + (isOpen ? ' open' : '') + '" id="blk-other">' + head + '<div class="rows">' + body + '</div></section>';
@@ -500,33 +527,72 @@
   // add-result sheet
   var scrim = document.getElementById('scrim'), form = document.getElementById('form'), err = document.getElementById('err');
   var fDist = document.getElementById('fDist');
-  fDist.innerHTML = DISTANCES.map(function (d) { return '<option value="' + d.id + '">' + esc(d.label) + '</option>'; }).join('');
-  function openSheet(dist) {
+  fDist.innerHTML = DISTANCES.map(function (d) { return '<option value="' + d.id + '">' + esc(d.label) + '</option>'; }).join('') + '<option value="other">Other record</option>';
+  var editingId = null;
+  function $(id) { return document.getElementById(id); }
+  function syncFields() {
+    var other = fDist.value === 'other';
+    $('titleField').hidden = !other;
+    $('valueField').hidden = !other;
+    $('timeField').hidden = other;
+  }
+  fDist.addEventListener('change', syncFields);
+
+  // Opens the sheet empty for a new result, or filled in when given an entry to edit.
+  function openSheet(dist, entry) {
     form.reset();
-    fDist.value = dist || '5k';
-    document.getElementById('fDate').value = todayISO();
+    editingId = entry ? entry.id : null;
+    $('sheetTitle').textContent = entry ? 'Edit result' : 'New result';
     err.textContent = '';
+    $('dateHint').textContent = '';
+    if (entry) {
+      fDist.value = entry.dist;
+      $('fTitle').value = entry.title || '';
+      $('fValue').value = entry.value || '';
+      $('fTime').value = entry.secs ? fmt(entry.secs) : '';
+      $('fDate').value = /^\d{4}-\d{2}-\d{2}$/.test(entry.date || '') ? entry.date : '';
+      if (entry.date && entry.date.length === 7) $('dateHint').textContent = 'Saved as ' + fmtDate(entry.date) + '. Pick a day to make it exact.';
+      else if (!entry.date && entry.year) $('dateHint').textContent = 'Saved as ' + entry.year + '. Pick a day to make it exact.';
+      $('fEvent').value = entry.event || '';
+      $('fLink').value = (entry.links || []).join('\n');
+      $('fNote').value = entry.note || '';
+    } else {
+      fDist.value = dist || '5k';
+      $('fDate').value = todayISO();
+    }
+    syncFields();
     scrim.hidden = false;
-    setTimeout(function () { document.getElementById('fTime').focus(); }, 30);
+    setTimeout(function () { (fDist.value === 'other' ? $('fTitle') : $('fTime')).focus(); }, 30);
   }
   function closeSheet() { scrim.hidden = true; }
 
   form.addEventListener('submit', function (e) {
     e.preventDefault();
-    var secs = parseTime(document.getElementById('fTime').value);
-    if (!secs) { err.textContent = 'Enter the time as m:ss or h:mm:ss, for example 41:53.'; return; }
-    var link = document.getElementById('fLink').value.trim();
-    if (link && !/^https?:\/\//i.test(link)) { err.textContent = 'Links need to start with http:// or https://.'; return; }
-    var date = document.getElementById('fDate').value;
-    var dist = fDist.value;
-    results.push({
-      id: 'u' + Date.now(), dist: dist, secs: secs,
-      event: document.getElementById('fEvent').value.trim(), date: date || null, year: date ? parseInt(date.slice(0, 4), 10) : null,
-      links: link ? [link] : []
-    });
-    open[dist] = true;
+    var dist = fDist.value, isOther = dist === 'other';
+    var secs = isOther ? 0 : parseTime($('fTime').value);
+    var title = $('fTitle').value.trim();
+    if (isOther && !title) { err.textContent = 'Give this record a title, for example Longest run.'; return; }
+    if (!isOther && !secs) { err.textContent = 'Enter the time as m:ss or h:mm:ss, for example 41:53.'; return; }
+    var links = $('fLink').value.split(/[\s,]+/).filter(Boolean);
+    for (var i = 0; i < links.length; i++) {
+      if (!/^https?:\/\//i.test(links[i])) { err.textContent = 'Links need to start with http:// or https://.'; return; }
+    }
+    var date = $('fDate').value;
+    var base = editingId ? results.filter(function (r) { return r.id === editingId; })[0] : null;
+    var rec = base || { id: 'u' + Date.now() };
+    rec.dist = dist;
+    rec.secs = isOther ? undefined : secs;
+    rec.title = isOther ? title : undefined;
+    rec.value = isOther ? $('fValue').value.trim() || undefined : undefined;
+    rec.event = $('fEvent').value.trim();
+    rec.links = links;
+    rec.note = $('fNote').value.trim() || undefined;
+    if (date) { rec.date = date; rec.year = parseInt(date.slice(0, 4), 10); }
+    else if (!base) { rec.date = null; rec.year = null; }
+    if (!base) results.push(rec);
+    open[dist === 'other' ? 'other' : dist] = true;
     save(); closeSheet(); render();
-    var el = document.getElementById('blk-' + dist);
+    var el = $('blk-' + dist);
     if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
   document.getElementById('cancel').addEventListener('click', closeSheet);
@@ -629,6 +695,7 @@
 
   document.getElementById('editBtn').addEventListener('click', function () {
     editing = !editing;
+    armedId = null;
     this.setAttribute('aria-pressed', editing);
     this.textContent = editing ? 'Done' : 'Edit';
     if (editing) { DISTANCES.forEach(function (d) { if (byDist(d.id).length) open[d.id] = true; }); open.other = true; }
@@ -636,7 +703,7 @@
   });
 
   document.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-toggle],[data-jump],[data-add],[data-rm]');
+    var t = e.target.closest('[data-toggle],[data-jump],[data-add],[data-rm],[data-edit]');
     if (!t) return;
     if (t.dataset.toggle) { open[t.dataset.toggle] = !open[t.dataset.toggle]; render(); }
     else if (t.dataset.jump) {
@@ -647,9 +714,22 @@
       if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     else if (t.dataset.add) openSheet(t.dataset.add);
+    else if (t.dataset.edit) {
+      var entry = results.filter(function (r) { return r.id === t.dataset.edit; })[0];
+      if (entry) openSheet(null, entry);
+    }
     else if (t.dataset.rm) {
-      results = results.filter(function (r) { return r.id !== t.dataset.rm; });
-      save(); render();
+      var id2 = t.dataset.rm;
+      clearTimeout(armTimer);
+      if (armedId === id2) {
+        armedId = null;
+        results = results.filter(function (r) { return r.id !== id2; });
+        save();
+      } else {
+        armedId = id2;
+        armTimer = setTimeout(function () { armedId = null; render(); }, 4000);
+      }
+      render();
     }
   });
 
