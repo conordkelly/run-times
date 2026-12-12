@@ -162,6 +162,8 @@
   .row.plain .links, .row.plain .note, .row.plain .rm { grid-column: 1 / -1; }
   .olabel { font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
   .time.sm { font-size: 26px; }
+  .timeline { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+  .when { font-size: 13px; font-weight: 500; color: var(--muted); }
   .note { grid-column: 2 / -1; margin-top: 6px; font-size: 12.5px; color: var(--muted); }
   .rm { grid-column: 2 / -1; justify-self: start; margin-top: 8px; background: none; border: 1px solid var(--danger); color: var(--danger); border-radius: 8px; padding: 4px 10px; font-size: 12.5px; }
   .empty { padding: 18px 16px 20px; color: var(--muted); font-size: 13.5px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
@@ -401,6 +403,12 @@
     if (p.length !== 3) return '';
     return m + ' ' + parseInt(p[2], 10) + ', ' + p[0];
   }
+  // Compact form for beside the time: "Oct 31, ’26", "Aug ’25", or just the year.
+  function fmtShort(iso) {
+    var p = String(iso).split('-'), m = MONTHS[parseInt(p[1], 10) - 1], yy = "\u2019" + p[0].slice(2);
+    if (!m) return '';
+    return p.length === 3 ? m + ' ' + parseInt(p[2], 10) + ', ' + yy : m + ' ' + yy;
+  }
   function todayISO() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function parseTime(v) {
     var parts = v.trim().split(':');
@@ -449,12 +457,12 @@
       } else {
         body = list.map(function (r, i) {
           var off = i === 0 ? '' : '<span class="off num">+' + fmt(r.secs - best.secs) + ' off PB</span>';
-          var when = r.date ? fmtDate(r.date) : (r.year && String(r.event || '').indexOf(String(r.year)) === -1 ? String(r.year) : '');
-          var meta = esc(r.event || 'Untitled run') + (when ? ' <span>· ' + esc(when) + '</span>' : '');
+          var when = r.date ? fmtShort(r.date) : (r.year ? '\u2019' + String(r.year).slice(2) : '');
+          var meta = esc(r.event || 'Untitled run');
           var links = (r.links || []).map(function (u) { return '<a class="chip" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">' + linkInfo(u) + ICON_OUT + '</a>'; }).join('');
           return '<div class="row">' +
             '<span class="rank' + (i === 0 ? ' pb' : '') + '">' + (i === 0 ? 'PB' : ordinal(i + 1)) + '</span>' +
-            '<div><div class="time num">' + fmt(r.secs) + '</div><div class="meta">' + meta + '</div></div>' +
+            '<div><div class="timeline"><span class="time num">' + fmt(r.secs) + '</span>' + (when ? '<span class="when">' + esc(when) + '</span>' : '') + '</div><div class="meta">' + meta + '</div></div>' +
             '<div class="side"><span class="pace num">' + pace(r.secs, d.km) + ' /km</span>' + off + '</div>' +
             (links ? '<div class="links">' + links + '</div>' : '') +
             (r.note ? '<div class="note">' + esc(r.note) + '</div>' : '') +
