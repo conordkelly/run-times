@@ -162,6 +162,12 @@
   }
   .field input[type="date"] { -webkit-appearance: none; appearance: none; min-height: 46px; }
   .field textarea { resize: vertical; min-height: 70px; line-height: 1.35; }
+  .sethead, .setrow { display: grid; grid-template-columns: 1fr 1fr 1.5fr 36px; gap: 8px; align-items: center; }
+  .sethead { font-size: 11px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 0 2px; }
+  .setrow { margin-bottom: 8px; }
+  .setrow input { font: inherit; font-size: 17px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 10px; width: 100%; min-width: 0; text-align: center; }
+  .setrow .rm { width: 36px; height: 36px; border-radius: 50%; border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 0; }
+  .addset { align-self: flex-start; background: none; border: 0; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; padding: 4px 0; }
   .check { display: flex; align-items: center; gap: 10px; font-size: 15px; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); }
   .linklist { display: flex; flex-direction: column; gap: 8px; }
@@ -209,10 +215,15 @@
       <input id="lDate" type="date" min="2020-01-01">
     </div>
     <div class="field">
-      <label for="lText">What you did</label>
-      <textarea id="lText" rows="3" placeholder="e.g. 3 x 5 @ 65 lbs + 2 x 10 @ 47.5 lbs"></textarea>
+      <label>What you did</label>
+      <div class="sethead"><span>Sets</span><span>Reps</span><span>Weight</span><span></span></div>
+      <div id="setRows"></div>
+      <button type="button" class="addset" id="addSet">+ Add another set</button>
       <div class="preview" id="lPreview" hidden></div>
-      <p id="lHint"></p>
+    </div>
+    <div class="field">
+      <label for="lNote">Note (optional)</label>
+      <input id="lNote" type="text" placeholder="e.g. felt easy, or done" autocomplete="off">
     </div>
     <label class="check"><input type="checkbox" id="lDeload"> Deload week</label>
     <div class="field">
@@ -524,12 +535,75 @@
     ex.logs = ex.logs.filter(function (l) { return l.id !== logCtx.logId; });
     save(); closeScrim('scrimLog'); render();
   });
+  // The "what you did" boxes. Each row = sets, reps, weight. Saved as text like "3 x 5 @ 65 lbs + 2 x 10 @ 47.5 lbs".
+  function addSetRow(sets, reps, weight) {
+    var row = document.createElement('div'); row.className = 'setrow';
+    [['Sets', sets], ['Reps', reps], ['Weight', weight]].forEach(function (f) {
+      var inp = document.createElement('input');
+      inp.type = 'text'; inp.value = f[1] || ''; inp.setAttribute('aria-label', f[0]);
+      inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('enterkeyhint', 'next');
+      inp.placeholder = f[0] === 'Sets' ? '3' : f[0] === 'Reps' ? '5' : 'lbs';
+      inp.addEventListener('input', showPreview);
+      row.appendChild(inp);
+    });
+    var rm = document.createElement('button');
+    rm.type = 'button'; rm.className = 'rm'; rm.textContent = '×'; rm.setAttribute('aria-label', 'Remove this set');
+    rm.addEventListener('click', function () {
+      if ($('setRows').children.length > 1) row.remove(); else row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+      showPreview();
+    });
+    row.appendChild(rm);
+    $('setRows').appendChild(row);
+    return row;
+  }
+  function readRows() {
+    return Array.prototype.map.call($('setRows').children, function (r) {
+      var v = r.querySelectorAll('input');
+      return { sets: v[0].value.trim(), reps: v[1].value.trim(), weight: v[2].value.trim() };
+    }).filter(function (r) { return r.sets || r.reps || r.weight; });
+  }
+  function buildText() {
+    var parts = readRows().map(function (r) {
+      var w = /^\d+(?:\.\d+)?$/.test(r.weight) ? r.weight + ' lbs' : r.weight;
+      var core = r.sets && r.reps ? r.sets + ' x ' + r.reps : (r.reps || (r.sets ? r.sets + ' sets' : ''));
+      return core + (w ? (core ? ' @ ' : '') + w : '');
+    }).filter(Boolean);
+    var text = parts.join(' + '), note = $('lNote').value.trim().replace(/[()]/g, '');
+    if (note) text = text ? text + ' (' + note + ')' : note;
+    return text;
+  }
+  // Turns saved text back into boxes. Anything it can't read goes into the note box so nothing is lost.
+  function fillBoxes(text) {
+    $('setRows').innerHTML = '';
+    var raw = String(text || '').replace(/\s+/g, ' ').trim(), rows = [], notes = [], ok = !!raw;
+    if (raw) splitTop(raw.replace(/@\s*@/g, '@')).forEach(function (part) {
+      part = part.trim();
+      var m = part.match(/^(.*?)((?:\s*\([^()]*\))+)$/), note = '';
+      if (m && m[1].trim()) { part = m[1].trim(); note = m[2].replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim(); }
+      var x = part.match(/^(\d+)\s*(?:sets?\s*)?[x×]\s*(\d[^@]*?)\s*(?:@\s*(.+))?$/i), sl = part.match(/^\d+(?:\.\d+)?(?:\/\d+(?:\.\d+)?)+\/?$/);
+      if (x) rows.push([x[1], x[2].replace(/\s+reps?$/i, ''), x[3] || '']);
+      else if (sl) rows.push(['', part.replace(/\/$/, ''), '']);
+      else { ok = false; return; }
+      if (note) notes.push(note);
+    });
+    if (ok && rows.length) {
+      rows.forEach(function (r) { addSetRow(r[0], r[1], r[2]); });
+      $('lNote').value = notes.join('; ');
+    } else {
+      addSetRow('', '', '');
+      $('lNote').value = raw.replace(/[()]/g, '');
+    }
+  }
   function showPreview() {
-    var cx = logCtx && findEx(logCtx.exId), r = prettyLog($('lText').value, cx && cx.ex);
+    var cx = logCtx && findEx(logCtx.exId), r = prettyLog(buildText(), cx && cx.ex);
     $('lPreview').hidden = !r.parsed;
     $('lPreview').innerHTML = r.parsed ? r.html : '';
   }
-  $('lText').addEventListener('input', showPreview);
+  $('addSet').addEventListener('click', function () {
+    var rows = $('setRows').children, prev = rows[rows.length - 1].querySelectorAll('input');
+    var r = addSetRow('', '', ''); r.querySelector('input').focus();
+  });
+  $('lNote').addEventListener('input', showPreview);
   function openLog(exId, logId) {
     var ex = findEx(exId).ex;
     var entry = logId ? ex.logs.filter(function (l) { return l.id === logId; })[0] : null;
@@ -538,23 +612,22 @@
     $('logTitle').textContent = entry ? 'Edit entry' : 'Log workout';
     $('logEx').textContent = prettyName(ex.name) + (ex.scheme ? ' · ' + prettyScheme(ex.scheme) : '');
     $('lDate').value = entry ? (entry.date || '') : todayISO();
-    $('lText').value = entry ? entry.text : (last ? last.text : '');
-    $('lHint').textContent = (!entry && last ? 'Filled in from your last entry. Change the numbers. ' : '') + 'Write 3 x 5 @ 65 lbs for 3 sets of 5 reps at 65 lbs. Use + to add more sets.';
+    fillBoxes(entry ? entry.text : (last ? last.text : ''));
     showPreview();
     $('lDeload').checked = entry ? !!entry.deload : false;
     $('lNext').value = ex.next || '';
     $('logErr').textContent = '';
     $('logDelete').hidden = !entry; resetLogDel();
     openScrim('scrimLog');
-    setTimeout(function () { $('lText').focus(); }, 30);
+    setTimeout(function () { var i = $('setRows').querySelector('input'); if (i) i.focus(); }, 30);
   }
   $('logForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = findEx(logCtx.exId), ex = f.ex;
     var entry = logCtx.logId ? ex.logs.filter(function (l) { return l.id === logCtx.logId; })[0] : null;
-    var date = $('lDate').value, text = $('lText').value.trim();
+    var date = $('lDate').value, text = buildText();
     if (!entry && !date) { $('logErr').textContent = 'Pick the date of this workout.'; return; }
-    if (!entry && !text) { $('logErr').textContent = 'Write what you did, for example 3 x 5 @ 65 lbs.'; return; }
+    if (!entry && !text) { $('logErr').textContent = 'Fill in the sets, reps and weight (or a note).'; return; }
     var rec = entry || { id: 'n' + Date.now() };
     rec.date = date || null; rec.text = text; rec.deload = $('lDeload').checked;
     if (!entry) ex.logs.push(rec);
