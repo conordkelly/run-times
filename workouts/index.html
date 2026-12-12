@@ -613,6 +613,11 @@
     $('logEx').textContent = prettyName(ex.name) + (ex.scheme ? ' · ' + prettyScheme(ex.scheme) : '');
     $('lDate').value = entry ? (entry.date || '') : todayISO();
     fillBoxes(entry ? entry.text : (last ? last.text : ''));
+    if (!entry) {  // new entry: just one line (from last time's first set); add more with the button
+      var rs = $('setRows').children;
+      while (rs.length > 1) rs[rs.length - 1].remove();
+      $('lNote').value = '';
+    }
     showPreview();
     $('lDeload').checked = entry ? !!entry.deload : false;
     $('lNext').value = ex.next || '';
