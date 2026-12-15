@@ -412,6 +412,7 @@
 
   /* ---------- data ---------- */
   var data = load();
+  data.days.forEach(function (d) { if (d.id === 'day-4' && d.name === 'Day 4') d.name = 'Core'; });   // renamed from "Day 4"
   var activeDay = readDay();
   var openEx = {}, showAll = {};
 
