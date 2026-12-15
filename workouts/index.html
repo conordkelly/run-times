@@ -658,7 +658,7 @@
     planTouched = !!(entry && entry.plan);
     if (planTouched) fillRows($('nextRows'), parseRows(entry.plan).rows); else mirrorPlan();
     $('lDeload').checked = entry ? !!entry.deload : false;
-    $('lNext').value = ex.next || '';
+    $('lNext').value = entry ? (ex.next || '') : '';   // new entries start with blank notes
     $('logErr').textContent = '';
     $('logDelete').hidden = !entry; resetLogDel();
     openScrim('scrimLog');
