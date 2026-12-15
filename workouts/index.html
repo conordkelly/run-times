@@ -168,6 +168,17 @@
   .setrow input { font: inherit; font-size: 17px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 10px; width: 100%; min-width: 0; text-align: center; }
   .setrow .rm { width: 36px; height: 36px; border-radius: 50%; border: 0; background: none; color: var(--muted); font-size: 22px; line-height: 1; padding: 0; }
   .addset { align-self: flex-start; background: none; border: 0; color: var(--accent); font: inherit; font-size: 15px; font-weight: 600; padding: 4px 0; }
+  .sec { display: flex; flex-direction: column; gap: 6px; }
+  .sechead { display: flex; justify-content: space-between; align-items: baseline; }
+  .sechead b { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+  .sechead span { font-size: 12px; color: var(--muted); }
+  .sec .setrow { margin-bottom: 2px; }
+  .sec.last { opacity: .6; }
+  .sec.last .cell { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+  .sec.last .lastnote { font-size: 14px; color: var(--muted); }
+  .sec.next { background: var(--accent-soft); border-radius: 14px; padding: 10px; }
+  .sec.next .setrow input, .sec.next #lNext { background: var(--surface); }
+  .sec > input[type="text"] { font: inherit; font-size: 16px; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 11px 12px; width: 100%; min-width: 0; }
   .check { display: flex; align-items: center; gap: 10px; font-size: 15px; }
   .check input { width: 20px; height: 20px; accent-color: var(--accent); }
   .linklist { display: flex; flex-direction: column; gap: 8px; }
@@ -214,22 +225,26 @@
       <label for="lDate">Date</label>
       <input id="lDate" type="date" min="2020-01-01">
     </div>
-    <div class="field">
-      <label>What you did</label>
+    <div class="sec last" id="secLast">
+      <div class="sechead"><b>Last week</b><span id="lastDate"></span></div>
+      <div class="sethead"><span>Sets</span><span>Reps</span><span>Weight</span><span></span></div>
+      <div id="lastRows"></div>
+    </div>
+    <div class="sec">
+      <div class="sechead"><b>This week</b><span id="thisDate"></span></div>
       <div class="sethead"><span>Sets</span><span>Reps</span><span>Weight</span><span></span></div>
       <div id="setRows"></div>
       <button type="button" class="addset" id="addSet">+ Add another set</button>
-      <div class="preview" id="lPreview" hidden></div>
+      <input id="lNote" type="text" placeholder="Note (optional), e.g. felt easy" autocomplete="off" aria-label="Note">
     </div>
-    <div class="field">
-      <label for="lNote">Note (optional)</label>
-      <input id="lNote" type="text" placeholder="e.g. felt easy, or done" autocomplete="off">
+    <div class="sec next">
+      <div class="sechead"><b>Next week</b><span>your plan</span></div>
+      <div class="sethead"><span>Sets</span><span>Reps</span><span>Weight</span><span></span></div>
+      <div id="nextRows"></div>
+      <button type="button" class="addset" id="addNext">+ Add another set</button>
+      <input id="lNext" type="text" placeholder="Note for next week (optional)" autocomplete="off" aria-label="Note for next week">
     </div>
     <label class="check"><input type="checkbox" id="lDeload"> Deload week</label>
-    <div class="field">
-      <label for="lNext">Next time</label>
-      <input id="lNext" type="text" placeholder="e.g. same, or increase to 10 reps" autocomplete="off">
-    </div>
     <p class="err" id="logErr" role="alert"></p>
     <button type="button" class="dangerbtn" id="logDelete" hidden>Delete this entry</button>
     <div class="actions">
@@ -440,6 +455,11 @@
     items.sort(function (a, b) { return a.k < b.k ? 1 : a.k > b.k ? -1 : b.i - a.i; });
     return items.map(function (x) { return x.l; });
   }
+  function nextPeek(ex) {
+    var last = sortedLogs(ex)[0], plan = last && last.plan ? prettyLog(last.plan, ex).html : '';
+    if (!plan && !ex.next) return '';
+    return '<div class="peek nx"><span class="pill">Next</span><span class="pt">' + plan + (ex.next ? '<span class="seg n">' + esc(ex.next) + '</span>' : '') + '</span></div>';
+  }
   function tagOf(l) { return l.deload ? '<span class="tag">Deload</span>' : ''; }
 
   /* ---------- render ---------- */
@@ -475,7 +495,7 @@
     if (!isOpen) {
       var peek = '';
       if (last) peek += '<div class="peek last"><div class="phead"><span class="k">Last</span><span class="pd num">' + esc(fmtDate(last.date)) + '</span>' + tagOf(last) + '</div><div class="pt">' + (prettyLog(last.text, ex).html || '(no details)') + '</div></div>';
-      if (ex.next) peek += '<div class="peek nx"><span class="pill">Next</span><span class="pt">' + esc(ex.next) + '</span></div>';
+      peek += nextPeek(ex);
       if (!last && ex.cue) peek += '<div class="peek cue">' + esc(ex.cue) + '</div>';
       if (peek) h += '<div class="peeks">' + peek + '</div>';
     } else {
@@ -487,7 +507,7 @@
       h += '<div class="exbody">' +
         (ex.cue ? '<p class="cue">' + esc(ex.cue) + '</p>' : '') +
         (links ? '<div class="links">' + links + '</div>' : '') +
-        (ex.next ? '<div class="peek nx"><span class="pill">Next</span><span class="pt">' + esc(ex.next) + '</span></div>' : '') +
+        nextPeek(ex) +
         '<div class="exactions"><button class="primary" data-quick="' + id + '">+ Log</button><button data-exedit="' + id + '">Edit exercise</button></div>' +
         (rows ? '<div class="hist">' + rows + (logs.length > limit ? '<button class="showall" data-all="' + id + '">Show all ' + logs.length + ' entries</button>' : '') + '</div>' : '') +
         '</div>';
@@ -535,46 +555,55 @@
     ex.logs = ex.logs.filter(function (l) { return l.id !== logCtx.logId; });
     save(); closeScrim('scrimLog'); render();
   });
-  // The "what you did" boxes. Each row = sets, reps, weight. Saved as text like "3 x 5 @ 65 lbs + 2 x 10 @ 47.5 lbs".
-  function addSetRow(sets, reps, weight) {
+  // Boxes for sets / reps / weight. Saved as text like "3 x 5 @ 65 lbs + 2 x 10 @ 47.5 lbs".
+  var planTouched = false;
+  function boxChanged(box) {
+    if (box.id === 'nextRows') planTouched = true;
+    else if (box.id === 'setRows' && !planTouched) mirrorPlan();
+  }
+  function mirrorPlan() { fillRows($('nextRows'), readRows($('setRows')).map(function (r) { return [r.sets, r.reps, r.weight]; })); }
+  function addSetRow(box, sets, reps, weight) {
     var row = document.createElement('div'); row.className = 'setrow';
     [['Sets', sets], ['Reps', reps], ['Weight', weight]].forEach(function (f) {
       var inp = document.createElement('input');
       inp.type = 'text'; inp.value = f[1] || ''; inp.setAttribute('aria-label', f[0]);
       inp.setAttribute('autocomplete', 'off'); inp.setAttribute('autocorrect', 'off'); inp.setAttribute('enterkeyhint', 'next');
       inp.placeholder = f[0] === 'Sets' ? '3' : f[0] === 'Reps' ? '5' : 'lbs';
-      inp.addEventListener('input', showPreview);
+      inp.addEventListener('input', function () { boxChanged(box); });
       row.appendChild(inp);
     });
     var rm = document.createElement('button');
     rm.type = 'button'; rm.className = 'rm'; rm.textContent = '×'; rm.setAttribute('aria-label', 'Remove this set');
     rm.addEventListener('click', function () {
-      if ($('setRows').children.length > 1) row.remove(); else row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
-      showPreview();
+      if (box.children.length > 1) row.remove(); else row.querySelectorAll('input').forEach(function (i) { i.value = ''; });
+      boxChanged(box);
     });
     row.appendChild(rm);
-    $('setRows').appendChild(row);
+    box.appendChild(row);
     return row;
   }
-  function readRows() {
-    return Array.prototype.map.call($('setRows').children, function (r) {
+  function fillRows(box, rows) {
+    box.innerHTML = '';
+    (rows.length ? rows : [['', '', '']]).forEach(function (r) { addSetRow(box, r[0], r[1], r[2]); });
+  }
+  function readRows(box) {
+    return Array.prototype.map.call(box.children, function (r) {
       var v = r.querySelectorAll('input');
       return { sets: v[0].value.trim(), reps: v[1].value.trim(), weight: v[2].value.trim() };
     }).filter(function (r) { return r.sets || r.reps || r.weight; });
   }
-  function buildText() {
-    var parts = readRows().map(function (r) {
+  function rowsToText(rows, note) {
+    var parts = rows.map(function (r) {
       var w = /^\d+(?:\.\d+)?$/.test(r.weight) ? r.weight + ' lbs' : r.weight;
       var core = r.sets && r.reps ? r.sets + ' x ' + r.reps : (r.reps || (r.sets ? r.sets + ' sets' : ''));
       return core + (w ? (core ? ' @ ' : '') + w : '');
     }).filter(Boolean);
-    var text = parts.join(' + '), note = $('lNote').value.trim().replace(/[()]/g, '');
+    var text = parts.join(' + '); note = (note || '').trim().replace(/[()]/g, '');
     if (note) text = text ? text + ' (' + note + ')' : note;
     return text;
   }
-  // Turns saved text back into boxes. Anything it can't read goes into the note box so nothing is lost.
-  function fillBoxes(text) {
-    $('setRows').innerHTML = '';
+  // Reads saved text back into rows. Anything it can't read comes back as a note, so nothing is lost.
+  function parseRows(text) {
     var raw = String(text || '').replace(/\s+/g, ' ').trim(), rows = [], notes = [], ok = !!raw;
     if (raw) splitTop(raw.replace(/@\s*@/g, '@')).forEach(function (part) {
       part = part.trim();
@@ -586,55 +615,65 @@
       else { ok = false; return; }
       if (note) notes.push(note);
     });
-    if (ok && rows.length) {
-      rows.forEach(function (r) { addSetRow(r[0], r[1], r[2]); });
-      $('lNote').value = notes.join('; ');
-    } else {
-      addSetRow('', '', '');
-      $('lNote').value = raw.replace(/[()]/g, '');
-    }
+    if (ok && rows.length) return { rows: rows, note: notes.join('; ') };
+    return { rows: [], note: raw.replace(/[()]/g, '') };
   }
-  function showPreview() {
-    var cx = logCtx && findEx(logCtx.exId), r = prettyLog(buildText(), cx && cx.ex);
-    $('lPreview').hidden = !r.parsed;
-    $('lPreview').innerHTML = r.parsed ? r.html : '';
+  // The grey "last week" display: same columns, not editable.
+  function showLast(ex, prev) {
+    var box = $('lastRows'); box.innerHTML = '';
+    $('lastDate').textContent = prev ? fmtDate(prev.date) : '';
+    if (!prev) { box.innerHTML = '<p class="lastnote">Nothing logged yet.</p>'; return; }
+    var pr = parseRows(prev.text);
+    pr.rows.forEach(function (r) {
+      var row = document.createElement('div'); row.className = 'setrow';
+      r.slice(0, 3).forEach(function (v, i) { var c = document.createElement('div'); c.className = 'cell'; c.textContent = i === 2 && /^\d+(?:\.\d+)?$/.test(v) ? v + ' lbs' : v; row.appendChild(c); });
+      row.appendChild(document.createElement('span'));
+      box.appendChild(row);
+    });
+    if (pr.note) { var n = document.createElement('p'); n.className = 'lastnote'; n.textContent = pr.note; box.appendChild(n); }
   }
   $('addSet').addEventListener('click', function () {
-    var rows = $('setRows').children, prev = rows[rows.length - 1].querySelectorAll('input');
-    var r = addSetRow('', '', ''); r.querySelector('input').focus();
+    var r = addSetRow($('setRows'), '', '', ''); r.querySelector('input').focus(); boxChanged($('setRows'));
   });
-  $('lNote').addEventListener('input', showPreview);
+  $('addNext').addEventListener('click', function () {
+    var r = addSetRow($('nextRows'), '', '', ''); r.querySelector('input').focus(); planTouched = true;
+  });
   function openLog(exId, logId) {
     var ex = findEx(exId).ex;
+    var sorted = sortedLogs(ex);
     var entry = logId ? ex.logs.filter(function (l) { return l.id === logId; })[0] : null;
-    var last = sortedLogs(ex)[0];
+    var prev = entry ? sorted[sorted.indexOf(entry) + 1] : sorted[0];   // the entry before this one
     logCtx = { exId: exId, logId: entry ? entry.id : null };
     $('logTitle').textContent = entry ? 'Edit entry' : 'Log workout';
     $('logEx').textContent = prettyName(ex.name) + (ex.scheme ? ' · ' + prettyScheme(ex.scheme) : '');
     $('lDate').value = entry ? (entry.date || '') : todayISO();
-    fillBoxes(entry ? entry.text : (last ? last.text : ''));
-    if (!entry) {  // new entry: just one line (from last time's first set); add more with the button
-      var rs = $('setRows').children;
-      while (rs.length > 1) rs[rs.length - 1].remove();
-      $('lNote').value = '';
-    }
-    showPreview();
+    $('thisDate').textContent = entry ? '' : 'today';
+    showLast(ex, prev);
+    // This week: your entry, or (new) filled in from last week's plan, else last week's numbers
+    var src = entry ? entry.text : (prev ? (prev.plan || prev.text) : '');
+    var cur = parseRows(src);
+    fillRows($('setRows'), cur.rows);
+    $('lNote').value = entry ? cur.note : '';
+    // Next week: the saved plan, or a copy of this week until you change it
+    planTouched = !!(entry && entry.plan);
+    if (planTouched) fillRows($('nextRows'), parseRows(entry.plan).rows); else mirrorPlan();
     $('lDeload').checked = entry ? !!entry.deload : false;
     $('lNext').value = ex.next || '';
     $('logErr').textContent = '';
     $('logDelete').hidden = !entry; resetLogDel();
     openScrim('scrimLog');
-    setTimeout(function () { var i = $('setRows').querySelector('input'); if (i) i.focus(); }, 30);
   }
   $('logForm').addEventListener('submit', function (e) {
     e.preventDefault();
     var f = findEx(logCtx.exId), ex = f.ex;
     var entry = logCtx.logId ? ex.logs.filter(function (l) { return l.id === logCtx.logId; })[0] : null;
-    var date = $('lDate').value, text = buildText();
+    var date = $('lDate').value, text = rowsToText(readRows($('setRows')), $('lNote').value);
     if (!entry && !date) { $('logErr').textContent = 'Pick the date of this workout.'; return; }
     if (!entry && !text) { $('logErr').textContent = 'Fill in the sets, reps and weight (or a note).'; return; }
     var rec = entry || { id: 'n' + Date.now() };
     rec.date = date || null; rec.text = text; rec.deload = $('lDeload').checked;
+    var plan = rowsToText(readRows($('nextRows')), '');
+    if (plan) rec.plan = plan; else delete rec.plan;
     if (!entry) ex.logs.push(rec);
     ex.next = $('lNext').value.trim();
     openEx[ex.id] = true;
