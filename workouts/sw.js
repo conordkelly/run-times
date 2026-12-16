@@ -1,7 +1,7 @@
 /* Workout plan service worker: caches the app so it opens offline.
    Online, it always asks the server for the latest files first.
    Bump CACHE when you change any file. */
-var CACHE = 'workouts-v10';
+var CACHE = 'workouts-v11';
 var SHELL = ['./', './index.html', './seed.js', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 var FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
