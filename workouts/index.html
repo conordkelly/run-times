@@ -173,6 +173,11 @@
   .sechead b { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
   .sechead span { font-size: 12px; color: var(--muted); }
   .sec .setrow { margin-bottom: 2px; }
+  .timebox { display: none; }
+  .timemode .timebox { display: block; }
+  .timemode .sethead, .timemode #setRows, .timemode #nextRows, .timemode #lastRows, .timemode .addset { display: none; }
+  .sec input.timein { font: inherit; font-size: 20px; text-align: center; color: var(--ink); background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 10px; width: 100%; min-width: 0; }
+  .sec.next input.timein { background: var(--surface); }
   .sec.last { opacity: .6; }
   .sec.last .cell { border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
   .sec.last .lastnote { font-size: 14px; color: var(--muted); }
@@ -229,11 +234,13 @@
       <div class="sechead"><b>Last week</b><span id="lastDate"></span></div>
       <div class="sethead"><span>Sets</span><span>Reps</span><span>Weight</span><span></span></div>
       <div id="lastRows"></div>
+      <p class="lastnote timebox" id="lastTime"></p>
     </div>
     <div class="sec">
       <div class="sechead"><b>This week</b><span id="thisDate"></span></div>
       <div class="sethead"><span>Sets</span><span>Reps</span><span>Weight</span><span></span></div>
       <div id="setRows"></div>
+      <input class="timein timebox" id="tThis" type="text" placeholder="e.g. 2:30" autocomplete="off" aria-label="Time">
       <button type="button" class="addset" id="addSet">+ Add another set</button>
       <input id="lNote" type="text" placeholder="Note (optional), e.g. felt easy" autocomplete="off" aria-label="Note">
     </div>
@@ -241,6 +248,7 @@
       <div class="sechead"><b>Next week</b><span>your plan</span></div>
       <div class="sethead"><span>Sets</span><span>Reps</span><span>Weight</span><span></span></div>
       <div id="nextRows"></div>
+      <input class="timein timebox" id="tNext" type="text" placeholder="e.g. 2:45" autocomplete="off" aria-label="Time">
       <button type="button" class="addset" id="addNext">+ Add another set</button>
       <input id="lNext" type="text" placeholder="Note for next week (optional)" autocomplete="off" aria-label="Note for next week">
     </div>
@@ -562,6 +570,20 @@
     if (box.id === 'nextRows') planTouched = true;
     else if (box.id === 'setRows' && !planTouched) mirrorPlan();
   }
+  // Plank (and anything else timed) is just one time box per section, e.g. 2:30.
+  function isTimed(ex) { return /^plank$/i.test(ex.name.trim()); }
+  function normTime(t) {
+    t = String(t || '').trim();
+    var m = t.match(/^(\d+)\s*mins?(?:\s*(\d+)\s*secs?)?$/i);
+    if (m) return m[1] + ':' + ('0' + (m[2] || 0)).slice(-2);
+    return t;
+  }
+  function splitNote(text) {
+    var m = String(text || '').trim().match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+    return m ? { main: m[1].trim(), note: m[2].trim() } : { main: String(text || '').trim(), note: '' };
+  }
+  $('tThis').addEventListener('input', function () { if (!planTouched) $('tNext').value = $('tThis').value; });
+  $('tNext').addEventListener('input', function () { planTouched = true; });
   function mirrorPlan() { fillRows($('nextRows'), readRows($('setRows')).map(function (r) { return [r.sets, r.reps, r.weight]; })); }
   function addSetRow(box, sets, reps, weight) {
     var row = document.createElement('div'); row.className = 'setrow';
@@ -644,12 +666,26 @@
     var sorted = sortedLogs(ex);
     var entry = logId ? ex.logs.filter(function (l) { return l.id === logId; })[0] : null;
     var prev = entry ? sorted[sorted.indexOf(entry) + 1] : sorted[0];   // the entry before this one
-    logCtx = { exId: exId, logId: entry ? entry.id : null };
+    logCtx = { exId: exId, logId: entry ? entry.id : null, timed: isTimed(ex) };
+    $('logForm').classList.toggle('timemode', logCtx.timed);
     $('logTitle').textContent = entry ? 'Edit entry' : 'Log workout';
     $('logEx').textContent = prettyName(ex.name) + (ex.scheme ? ' · ' + prettyScheme(ex.scheme) : '');
     $('lDate').value = entry ? (entry.date || '') : todayISO();
     $('thisDate').textContent = entry ? '' : 'today';
     showLast(ex, prev);
+    if (logCtx.timed) {
+      $('lastTime').textContent = prev ? (splitNote(prev.text).main || 'No time recorded') : 'Nothing logged yet.';
+      var tsrc = entry ? splitNote(entry.text) : { main: prev ? (prev.plan || splitNote(prev.text).main) : '', note: '' };
+      $('tThis').value = normTime(tsrc.main); $('lNote').value = tsrc.note;
+      planTouched = !!(entry && entry.plan);
+      $('tNext').value = planTouched ? normTime(entry.plan) : $('tThis').value;
+      $('lDeload').checked = entry ? !!entry.deload : false;
+      $('lNext').value = entry ? (ex.next || '') : '';
+      $('logErr').textContent = '';
+      $('logDelete').hidden = !entry; resetLogDel();
+      openScrim('scrimLog');
+      return;
+    }
     // This week: your entry, or (new) filled in from last week's plan, else last week's numbers
     var src = entry ? entry.text : (prev ? (prev.plan || prev.text) : '');
     var cur = parseRows(src);
@@ -668,12 +704,12 @@
     e.preventDefault();
     var f = findEx(logCtx.exId), ex = f.ex;
     var entry = logCtx.logId ? ex.logs.filter(function (l) { return l.id === logCtx.logId; })[0] : null;
-    var date = $('lDate').value, text = rowsToText(readRows($('setRows')), $('lNote').value);
+    var date = $('lDate').value, text = logCtx.timed ? rowsToText([{ sets: '', reps: $('tThis').value.trim(), weight: '' }], $('lNote').value) : rowsToText(readRows($('setRows')), $('lNote').value);
     if (!entry && !date) { $('logErr').textContent = 'Pick the date of this workout.'; return; }
-    if (!entry && !text) { $('logErr').textContent = 'Fill in the sets, reps and weight (or a note).'; return; }
+    if (!entry && !text) { $('logErr').textContent = logCtx.timed ? 'Type your time, for example 2:30.' : 'Fill in the sets, reps and weight (or a note).'; return; }
     var rec = entry || { id: 'n' + Date.now() };
     rec.date = date || null; rec.text = text; rec.deload = $('lDeload').checked;
-    var plan = rowsToText(readRows($('nextRows')), '');
+    var plan = logCtx.timed ? $('tNext').value.trim() : rowsToText(readRows($('nextRows')), '');
     if (plan) rec.plan = plan; else delete rec.plan;
     if (!entry) ex.logs.push(rec);
     ex.next = $('lNext').value.trim();
